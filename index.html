@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROV Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f9; 
+            color: #1f1f1f;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* FLUID FULL-SCREEN LAYOUT */
+        .dashboard {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            /* Fixed Left (160px) | Fluid Center (1fr) | Fixed Right (380px) */
+            grid-template-columns: 160px 1fr 380px; 
+            /* Fixed Header (70px) | Fluid Content (1fr) */
+            grid-template-rows: 70px 1fr; 
+            gap: 16px;
+            padding: 16px;
+        }
+
+        /* 1. HEADER */
+        .header {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr; 
+            align-items: center;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 0 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .header h1 {
+            grid-column: 2;
+            font-size: 1.5rem;
+            letter-spacing: 1px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #4285f4, #9b72cb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        /* HEADER STATS */
+        .header-stats {
+            grid-column: 3;
+            justify-self: end;
+            display: flex;
+            gap: 24px;
+            align-items: center;
+            height: 100%;
+        }
+
+        .stat-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stat-label-small {
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            color: #5f6368;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .h-bar-bg {
+            width: 60px;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .h-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4285f4, #34a853);
+            transition: width 0.5s ease;
+        }
+
+        .stat-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 500;
+            font-size: 0.9rem;
+            min-width: 40px;
+            text-align: right;
+            color: #1f1f1f;
+        }
+
+        /* 2. LEFT PANEL - TELEMETRY */
+        .left-panel {
+            grid-row: 2 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 100%;
+        }
+
+        .telemetry-box {
+            flex: 1;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .telemetry-box h3 {
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: #5f6368;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        .bar-wrapper {
+            height: 70%;
+            width: 12px;
+            background: #f1f3f4;
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(0deg, #4285f4, #34a853);
+            transition: height 0.5s ease;
+        }
+
+        .bar-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1f1f1f;
+            margin-top: 15px;
+        }
+
+        /* 3. CENTER - VIDEO FEED */
+        .video-wrapper {
+            grid-row: 2 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            padding: 10px; 
+        }
+
+        .video-frame {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .video-feed {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+        }
+
+        /* Minimal Overlay */
+        .hud-layer { position: absolute; inset: 0; pointer-events: none; }
+        
+        .depth-ui {
+            position: absolute; 
+            bottom: 20px; 
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .depth-label { font-size: 0.7rem; color: #5f6368; font-weight: 600; margin-bottom: 2px; }
+        .depth-val { font-family: 'JetBrains Mono'; font-size: 1.2rem; font-weight: 600; color: #1f1f1f; }
+
+        /* 4. RIGHT PANEL */
+        .right-panel {
+            grid-row: 2 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* LOGS */
+        .log-panel {
+            flex: 1; 
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .log-header {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1f1f1f;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .log-content {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            line-height: 1.6;
+            color: #444746;
+        }
+        
+        .log-content::-webkit-scrollbar { width: 4px; }
+        .log-content::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 2px; }
+
+        .log-line { margin-bottom: 6px; padding-left: 10px; border-left: 2px solid transparent; }
+        .log-line.active { border-left-color: #4285f4; background: #f8f9fa; }
+        .ts { color: #8e918f; font-size: 0.7rem; margin-right: 8px; }
+
+        /* CONTROLS */
+        .control-panel {
+            flex-shrink: 0; 
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .slider-group { text-align: center; }
+        .slider-label { font-size: 0.85rem; font-weight: 600; color: #1f1f1f; margin-bottom: 12px; display: block; }
+        
+        input[type=range] {
+            width: 100%; height: 6px; -webkit-appearance: none; 
+            background: #e0e0e0; border-radius: 3px; outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 24px; height: 24px; 
+            background: #4285f4; border-radius: 50%; cursor: pointer; 
+            box-shadow: 0 2px 5px rgba(66, 133, 244, 0.3);
+            border: 2px solid #fff;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.1); }
+
+        .slider-val { font-size: 1.5rem; font-weight: 700; margin-top: 8px; display: block; color: #4285f4; }
+
+        /* MODE BUTTONS GRID */
+        .mode-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .mode-btn {
+            background: #f1f3f4; border: 1px solid #e0e0e0; color: #444746;
+            padding: 12px; border-radius: 8px; font-weight: 600; font-size: 0.8rem;
+            cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+        }
+        .mode-btn:hover { background: #e0e0e0; }
+        .mode-btn.active { background: #4285f4; color: white; border-color: #4285f4; box-shadow: 0 2px 5px rgba(66, 133, 244, 0.3); }
+
+        /* DIRECTION BUTTONS GRID */
+        .dir-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .dir-btn {
+            background: #eef2ff; border: 1px solid #c7d2fe; color: #4338ca;
+            padding: 12px; border-radius: 8px; font-weight: 700; font-size: 0.8rem;
+            cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+        }
+        .dir-btn:hover { background: #e0e7ff; }
+        .dir-btn:active { transform: scale(0.98); }
+
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: center;
+            border-top: 1px solid #f0f0f0; border-bottom: 1px solid #f0f0f0;
+            padding: 15px 0;
+        }
+        .stat-label { font-size: 0.7rem; color: #5f6368; font-weight: 600; text-transform: uppercase; margin-bottom: 4px; display: block; }
+        .stat-val { font-family: 'JetBrains Mono'; font-weight: 600; font-size: 0.95rem; color: #1f1f1f; }
+
+        .stop-btn {
+            background: #fee2e2; border: 1px solid #ef4444; color: #b91c1c;
+            padding: 16px; width: 100%; font-weight: 700; letter-spacing: 1px;
+            font-size: 0.9rem; text-transform: uppercase; border-radius: 8px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .stop-btn:hover { background: #fecaca; }
+        .stop-btn:active { transform: scale(0.98); }
+
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- HEADER -->
+        <div class="header">
+            <div></div> 
+            <h1>Abyssal Control</h1>
+            <div class="header-stats">
+                <div class="stat-group">
+                    <div class="stat-label-small">Battery</div>
+                    <div class="h-bar-bg"><div class="h-bar-fill" id="battBar" style="width: 0%"></div></div>
+                    <div class="stat-text" id="battVal">--%</div>
+                </div>
+                <div class="stat-group">
+                    <div class="stat-label-small">Signal</div>
+                    <div class="h-bar-bg"><div class="h-bar-fill" id="sigBar" style="width: 0%"></div></div>
+                    <div class="stat-text" id="sigVal">--%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- LEFT: TELEMETRY -->
+        <div class="left-panel">
+            <div class="telemetry-box">
+                <h3>PWR</h3>
+                <div class="bar-wrapper"><div class="bar-fill" id="battBarV" style="height: 0%"></div></div>
+                <div class="bar-text" id="battValV">--</div>
+            </div>
+            <div class="telemetry-box">
+                <h3>SIG</h3>
+                <div class="bar-wrapper"><div class="bar-fill" id="sigBarV" style="height: 0%"></div></div>
+                <div class="bar-text" id="sigValV">--</div>
+            </div>
+        </div>
+
+        <!-- CENTER: VIDEO -->
+        <div class="video-wrapper">
+            <div class="video-frame">
+                <img src="/video_feed" class="video-feed" alt="CONNECTING...">
+                <div class="hud-layer">
+                    <div class="depth-ui">
+                        <div class="depth-label">DEPTH</div>
+                        <div class="depth-val" id="depthVal">-- m</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="right-panel">
+            <!-- Logs -->
+            <div class="log-panel">
+                <div class="log-header">
+                    <span>⚡ System Events</span>
+                </div>
+                <div class="log-content" id="logContent">
+                    <div class="log-line"><span class="ts">[SYS]</span> Dashboard ready.</div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="control-panel">
+                <!-- SPEED SLIDER -->
+                <div class="slider-group">
+                    <span class="slider-label">Thruster Power</span>
+                    <input type="range" min="0" max="100" value="0" id="throttle">
+                    <span class="slider-val" id="throttleVal">0%</span>
+                </div>
+
+                <!-- MODE BUTTONS -->
+                <div class="mode-grid">
+                    <button class="mode-btn active" onclick="setMode('A')">Normal</button>
+                    <button class="mode-btn" onclick="setMode('B')">Turn</button>
+                    <button class="mode-btn" onclick="setMode('C')">Fast</button>
+                    <button class="mode-btn" onclick="setMode('D')">Glide</button>
+                    <button class="mode-btn" onclick="setMode('E')">3-Spd</button>
+                </div>
+                
+                <!-- DIRECTION BUTTONS (New!) -->
+                <div class="dir-grid">
+                    <button class="dir-btn" onclick="setMode('L')">◀ Turn Left</button>
+                    <button class="dir-btn" onclick="setMode('R')">Turn Right ▶</button>
+                </div>
+
+                <div class="stats-grid">
+                    <div><span class="stat-label">Latency</span><span class="stat-val" id="ping">--</span></div>
+                    <div><span class="stat-label">Link Status</span><span class="stat-val" id="link" style="color:#198754">OK</span></div>
+                </div>
+
+                <button class="stop-btn" id="stopBtn">Emergency Stop</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const isPreview = window.location.protocol === 'blob:' || window.location.protocol === 'file:';
+        let throttleTimer;
+        let lastDetect = "";
+        let currentMode = 'A';
+
+        const el = {
+            log: document.getElementById('logContent'),
+            battBar: document.getElementById('battBar'), battVal: document.getElementById('battVal'),
+            sigBar: document.getElementById('sigBar'), sigVal: document.getElementById('sigVal'),
+            battBarV: document.getElementById('battBarV'), battValV: document.getElementById('battValV'),
+            sigBarV: document.getElementById('sigBarV'), sigValV: document.getElementById('sigValV'),
+            depth: document.getElementById('depthVal'), ping: document.getElementById('ping'),
+            slider: document.getElementById('throttle'), tVal: document.getElementById('throttleVal'),
+            stop: document.getElementById('stopBtn')
+        };
+
+        // Controls
+        el.slider.addEventListener('input', (e) => {
+            const val = e.target.value;
+            el.tVal.innerText = val + "%";
+            clearTimeout(throttleTimer);
+            throttleTimer = setTimeout(() => sendSpeed(val), 100);
+        });
+
+        // Mode Switching
+        async function setMode(modeChar) {
+            currentMode = modeChar;
+            
+            // Only update active visual for Letter modes (not Directions)
+            if (['A','B','C','D','E'].includes(modeChar)) {
+                document.querySelectorAll('.mode-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                    if(btn.getAttribute('onclick').includes(modeChar)) btn.classList.add('active');
+                });
+            }
+            
+            log(`Command Sent: ${modeChar}`, true);
+
+            if (isPreview) return;
+            try {
+                await fetch('/api/mode', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({mode: modeChar})
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        async function sendSpeed(speed) {
+            if (isPreview) return;
+            try {
+                await fetch('/api/control', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({speed: parseInt(speed)})
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        el.stop.addEventListener('click', () => {
+            el.slider.value = 0; el.tVal.innerText = "0%";
+            sendSpeed(0);
+            setMode('S'); 
+            log("⚠ EMERGENCY STOP TRIGGERED", true);
+        });
+
+        // Data Loop
+        async function update() {
+            const start = Date.now();
+            
+            if (isPreview) {
+                renderData({
+                    temperature: 24.0 + Math.random(),
+                    last_detection: Math.random() > 0.95 ? "MOCK FISH (99%)" : "Scanning..."
+                }, start);
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                renderData(data, start);
+            } catch(e) {
+                document.getElementById('link').innerText = "LOST";
+                document.getElementById('link').style.color = "#dc3545";
+            }
+        }
+
+        function renderData(data, start) {
+            el.ping.innerText = (Date.now() - start) + "ms";
+            document.getElementById('link').innerText = "Active";
+            document.getElementById('link').style.color = "#198754";
+
+            if(data.temperature) el.depth.innerText = data.temperature.toFixed(1) + " m";
+
+            if (data.last_detection && data.last_detection !== lastDetect && data.last_detection !== "Scanning...") {
+                lastDetect = data.last_detection;
+                log(`🎯 Found: ${data.last_detection}`, true);
+            }
+        }
+
+        function log(msg, highlight=false) {
+            const d = new Date();
+            const ts = `${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`;
+            const div = document.createElement('div');
+            div.className = `log-line ${highlight ? 'active' : ''}`;
+            div.innerHTML = `<span class="ts">${ts}</span> ${msg}`;
+            el.log.appendChild(div);
+            el.log.scrollTop = el.log.scrollHeight;
+        }
+
+        setInterval(() => {
+            const b = 80 + Math.random() * 5;
+            const s = 90 + Math.random() * 5;
+            el.battBar.style.width = b + "%"; el.battVal.innerText = Math.round(b) + "%";
+            el.sigBar.style.width = s + "%"; el.sigVal.innerText = Math.round(s) + "%";
+            el.battBarV.style.height = b + "%"; el.battValV.innerText = Math.round(b);
+            el.sigBarV.style.height = s + "%"; el.sigValV.innerText = Math.round(s);
+        }, 2000);
+
+        setInterval(update, 500);
+        log("Connection established.");
+    </script>
+</body>
+</html>
